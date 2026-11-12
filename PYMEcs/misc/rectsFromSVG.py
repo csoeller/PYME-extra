@@ -45,7 +45,7 @@ def parse_rect(rect):
     for key in ['style', 'id']:
         prect[key] = rect.get(key)
     if rect.get('transform') is not None:
-        m = re.search('^rotate\(([-+]*[\d.]+)\)',rect.get('transform'))
+        m = re.search(r'^rotate\(([-+]*[\d.]+)\)',rect.get('transform'))
         if m:
             prect['rot_angle'] = float(m.group(1))
     return prect
@@ -102,9 +102,10 @@ def scale(prect,factor):
     return srect
 
 # code to get label points from scaled prect
-def points_from_sprect(sprect,mode='default'):
+def points_from_sprect(sprect,mode='default',tightdist=10.0): # tightdist is spot distance in nm
     angle = sprect.get('rot_angle',0)
     origin = transform_rot(sprect['x'],sprect['y'],angle)
+    ryrwidth = 27.0
     if mode == 'default':
         corner_points = np.array([[3.5,3.5], [23.5,3.5], [23.5, 23.5], [3.5, 23.5]]) # anti-clock wise
     elif mode == 'RyR-T1366':
@@ -113,7 +114,11 @@ def points_from_sprect(sprect,mode='default'):
         corner_points = np.array([[4.6,12.0], [15.5,4.8], [22.5,15.2], [11.9,22.5]])
     elif mode == 'RyR-D4365':
         corner_points = np.array([[2,13.2],[13.9,2.2],[25.3,14.0],[13.3,25.2]])
-
+    elif mode == 'tight':
+        pdist = tightdist
+        cdist = 0.5*(ryrwidth-pdist)
+        corner_points = np.array([[cdist,cdist], [cdist+pdist,cdist],
+                                  [cdist+pdist, cdist+pdist], [cdist, cdist+pdist]]) # anti-clock wise
     else:
         raise RuntimeError('unknow RyR corner mode %s requested' % (mode))
     # first rotate corner points
@@ -157,14 +162,22 @@ def mergeClusterlist(clist):
     return clusters
 
 import pandas as pd
-def pts2df(pts):
-    pymedct =  {'x' : pts[:,0], 'y' : pts[:,1], 'z' : np.zeros((pts.shape[0])), 't' : np.ones((pts.shape[0]))}
+def pts2df(pts,tmax=None):
+    if tmax is not None:
+        t = np.random.uniform(size=(pts.shape[0]))*tmax
+    else:
+        t = np.ones((pts.shape[0]))
+
+    pymedct =  {'x' : pts[:,0], 'y' : pts[:,1], 'z' : np.zeros((pts.shape[0])), 't' : t}
     pymedf = pd.DataFrame.from_dict(pymedct)
     return pymedf
 
 def pymedf_add_err(pymedf,locerr=2.0): # error in nm
     errdf = pymedf.copy()
     nrows = errdf.shape[0]
+    errdf['x_ne'] = pymedf['x']
+    errdf['y_ne'] = pymedf['y']
+    errdf['z_ne'] = pymedf['z']
     errdf['x'] += locerr*np.random.normal(size=nrows)
     errdf['y'] += locerr*np.random.normal(size=nrows)
     errdf['z'] += locerr*np.random.normal(size=nrows)
