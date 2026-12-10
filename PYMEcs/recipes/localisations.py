@@ -185,6 +185,7 @@ class NNdistMutual(ModuleBase):
     inputChan1 = Input('channel1')
     inputChan2 = Input('channel2')
     outputName = Output('c1withNNdist')
+    idKey = CStr('objectID') # this holds the IDs to identify the object from channel 1 closest to an event from channel 2
 
     def execute(self, namespace):
         inpc1 = namespace[self.inputChan1]
@@ -198,7 +199,9 @@ class NNdistMutual(ModuleBase):
         dd, ii = tree.query(coords1,k=2)
         mapped.addColumn('NNdistMutual', dd[:,0])
         mapped.addColumn('NNdistMutual2', dd[:,1])
-        
+        if self.idKey in inpc2.keys():
+            mapped.addColumn('NNclosestID', inpc2[self.idKey][ii[:,0]])
+
         try:
             mapped.mdh = inpc1.mdh
         except AttributeError:

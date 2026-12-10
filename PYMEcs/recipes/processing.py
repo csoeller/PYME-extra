@@ -274,3 +274,37 @@ class ShiftImageOffset(ModuleBase):
         inputshape = inputImage.data_xyztc.shape
         d = XYZTCWrapper(inputImage.data_xyztc,size_z=inputshape[2], size_t=inputshape[3], size_c=inputshape[4])
         return ImageStack(d,mdh,titleStub = self.outputImage)
+
+# set image bounds and offset in metadata
+# used for shifting images in image_layer display
+@register_module('SetImageBounds')
+class SetImageBounds(ModuleBase):
+    inputImage = Input('input')
+    inputPoints = Input('points')
+    outputImage = Output('bounds_added')
+
+    imageBoundsX0 = Float(0.0)
+    imageBoundsY0 = Float(0.0)
+    
+    def run(self, inputImage, inputPoints):
+        from PYME.IO.MetaDataHandler import origin_nm
+        
+        p_ox, p_oy, _ = origin_nm(inputPoints.mdh)
+        w, h = inputImage.data_xyztc.shape[0:2]
+        mdh = MetaDataHandler.NestedClassMDHandler(inputImage.mdh)
+        mdh['ImageBounds.x0'] = self.imageBoundsX0
+        mdh['ImageBounds.x1'] = self.imageBoundsX0 + w*inputImage.voxelsize_nm.x
+        mdh['ImageBounds.y0'] = self.imageBoundsY0
+        mdh['ImageBounds.y1'] = self.imageBoundsY0 + h*inputImage.voxelsize_nm.y
+        mdh['ImageBounds.z0'] = 0
+        mdh['ImageBounds.z1'] = 0
+        mdh['Origin.x'] = p_ox + self.imageBoundsX0
+        mdh['Origin.y'] = p_oy + self.imageBoundsY0
+        mdh['Origin.z'] = mdh.get('Origin.z',0)
+
+        from PYME.IO.DataSources.BaseDataSource import XYZTCWrapper
+        inputshape = inputImage.data_xyztc.shape
+        d = XYZTCWrapper(inputImage.data_xyztc,size_z=inputshape[2], size_t=inputshape[3], size_c=inputshape[4])
+        return ImageStack(d,mdh,titleStub = self.outputImage)
+
+    # origin = origin_nm(points.mdh)+[image.imgBounds.x0,image.imgBounds.y0]

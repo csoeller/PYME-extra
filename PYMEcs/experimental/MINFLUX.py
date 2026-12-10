@@ -2243,7 +2243,11 @@ class MINFLUXanalyser():
                 dfdict.update(dict(NNdist3=nnd3))
             if 'ClustClumpSize' in nnd.keys():
                 dfdict.update(dict(BlobEvents=nnd['ClustClumpSize']))
-                T_duration = nnd['tim'].max() - nnd['tim'].min()
+                if 'tim' in nnd.keys():
+                    tvar = 'tim'
+                else:
+                    tvar = 't'
+                T_duration = nnd[tvar].max() - nnd[tvar].min()
                 dfdict.update(dict(TBVisits1Hs=T_duration/nnd['ClustClumpSize']/100.0)) # in multiples of 100 s
             df = pd.DataFrame.from_dict(dfdict)
 
@@ -2291,18 +2295,39 @@ class MINFLUXanalyser():
         from PYMEcs.misc.matplotlib import boxswarmplot
         boxswarmplot(dfsz,format="%.1f",width=0.4,annotate_means=True,
                      annotate_medians=True,ax=axs[0],swarmalpha=0.5)
-        axs[1].scatter(usmid,usmz,alpha=0.3)
-        axs[1].set_ylim(ds['z'].min(),ds['z'].max())
-        axs[1].set_ylabel('z (nm)')
-        axs[1].set_xlabel('cluster ID')
-        fig.suptitle("RyR blob cluster sizes - %s" % pipeline.mdh.get('MINFLUX.TimeStamp','UNKNOWN'))
+
+        if 'BKcloseby' in pipeline.dataSources.keys():
+            hasBKdata = True
+            from scipy.stats import binned_statistic
+            def mk_integer_ID_bins(imin,imax):
+                edges = np.arange(imin,imax+2)-0.5
+                return edges
+            
+            dsbk = pipeline.dataSources['BKcloseby']
+            binedges = mk_integer_ID_bins(uids.min(),uids.max())
+            bk_sumsigs, bin_edge, binno = binned_statistic(dsbk['NNclosestID'], dsbk['NNclosestID'], statistic='count',
+                                                           bins=binedges)
+            bksig = bk_sumsigs[uids-1]
+            dfryrbk=pd.DataFrame.from_dict(dict(ClusterID=uids,ClusterSize=usz,BKSignal=bksig))
+            axs[1].scatter(usz,bksig,alpha=0.3)
+            axs[1].set_ylabel('BK signal')
+            axs[1].set_xlabel('RyR cluster size')
+        else:
+            hasBKdata = False
+            axs[1].scatter(usmid,usmz,alpha=0.3)
+            axs[1].set_ylim(ds['z'].min(),ds['z'].max())
+            axs[1].set_ylabel('z (nm)')
+            axs[1].set_xlabel('cluster ID')
+        ts_str = mu.get_timestamp_from_mdh_acqdate(pipeline.mdh) or 'UNKNOWN'
+        fig.suptitle("RyR blob cluster sizes - %s" % ts_str)
         plt.tight_layout()
         
         if mu.autosave_check():
             plt.savefig(mu.fname_from_timestamp(mu.get_ds_path(pipeline),pipeline.mdh,'_RyRblobClusterSizes',ext='.png'),
                         dpi=300, bbox_inches='tight')
             dfsz.to_csv(mu.fname_from_timestamp(mu.get_ds_path(pipeline),pipeline.mdh,'_RyRblobClusterSizes',ext='.csv'),index=False)
-            
+            if hasBKdata:
+                dfryrbk.to_csv(mu.fname_from_timestamp(mu.get_ds_path(pipeline),pipeline.mdh,'_RyRBKClusterSizes',ext='.csv'),index=False)
 
 
     def OnRyRShowBlobs(self, event=None):

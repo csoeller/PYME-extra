@@ -159,6 +159,9 @@ def get_timestamp_from_mdh_acqdate(mdh):
     if acqdate is not None:
         ti = datetime.strptime(acqdate,'%Y-%m-%dT%H:%M:%S%z')
         return ti.strftime('%y%m%d-%H%M%S')
+    elif mdh.get('StartTime') is not None:
+        import datetime
+        return datetime.datetime.fromtimestamp(mdh.get('StartTime')).strftime('%y%m%d-%H%M%S-SMLM')
     else:
         return None
 
@@ -247,7 +250,15 @@ def get_ds_path(pipeline,ds='FitResults'):
 def fname_from_timestamp(datapath,mdh,stemsuffix,ext='.csv'):
     from pathlib import Path
     storagepath = Path(datapath).parent
-    tstamp = mdh.get('MINFLUX.TimeStamp','timestamp_unknown')
+    tstamp = mdh.get('MINFLUX.TimeStamp')
+    if tstamp is None:
+        # try another strategy for straight SMLM datasets
+        ts = mdh.get('StartTime')
+        if ts is not None:
+            import datetime
+            tstamp = datetime.datetime.fromtimestamp(ts).strftime('%y%m%d-%H%M%S-SMLM')
+        else:
+            tstamp = 'timestamp unknown'
 
     fname = (storagepath / (tstamp + stemsuffix)).with_suffix(ext)
     return fname
