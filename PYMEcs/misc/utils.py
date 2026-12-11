@@ -250,13 +250,14 @@ def get_ds_path(pipeline,ds='FitResults'):
 def fname_from_timestamp(datapath,mdh,stemsuffix,ext='.csv'):
     from pathlib import Path
     storagepath = Path(datapath).parent
+    fname = Path(datapath).stem
     tstamp = mdh.get('MINFLUX.TimeStamp')
     if tstamp is None:
         # try another strategy for straight SMLM datasets
         ts = mdh.get('StartTime')
         if ts is not None:
             import datetime
-            tstamp = datetime.datetime.fromtimestamp(ts).strftime('%y%m%d-%H%M%S-SMLM')
+            tstamp = fname + '-' + datetime.datetime.fromtimestamp(ts).strftime('%y%m%d-%H%M%S-SMLM')
         else:
             tstamp = 'timestamp unknown'
 
