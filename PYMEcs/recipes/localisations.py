@@ -1058,6 +1058,10 @@ class TimedSpecies(ModuleBase):
     Species_3_Start = Float(0)
     Species_3_Stop = Float(0)
     
+    Species_4_Name = CStr('')
+    Species_4_Start = Float(0)
+    Species_4_Stop = Float(0)
+
     def execute(self, namespace):
         inp = namespace[self.inputName]
         mapped = tabular.MappingFilter(inp)
@@ -1091,6 +1095,12 @@ class TimedSpecies(ModuleBase):
             ts.append({'name'   : self.Species_3_Name,
                        't_start': self.Species_3_Start,
                        't_end'  : self.Species_3_Stop})
+
+        if self.Species_4_Name:
+            ts.append({'name'   : self.Species_4_Name,
+                       't_start': self.Species_4_Start,
+                       't_end'  : self.Species_4_Stop})
+
 
         return ts
 
