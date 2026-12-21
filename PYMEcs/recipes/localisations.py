@@ -1104,6 +1104,36 @@ class TimedSpecies(ModuleBase):
 
         return ts
 
+
+@register_module('TimedSpeciesFromFile')
+class TimedSpeciesFromFile(ModuleBase):
+    inputName = Input('filtered')
+    outputName = Output('timedSpecies')
+    timedSpeciesSettings = FileOrURI('',filter=['Json (*.json)|*.json'])
+    
+    def run(self, inputName):
+        mapped = tabular.MappingFilter(inputName)
+        import json
+        from PYME.IO import unifiedIO
+        from PYMEcs.misc.timedSpeciesUtils import check_tsf
+        if self.timedSpeciesSettings != '':
+            s = unifiedIO.read(self.timedSpeciesSettings)
+            tspecies = json.loads(s)
+            ok, msg = check_tsf(tspecies,return_msg=True)
+            if not ok:
+                warn('TimedSpeciesFromFile - timedspecies json check failed, error is: "%s"' % msg)
+                # error during read, just return the mapped input without changes
+                return mapped
+            
+            if tspecies['timeslots']:
+                mapped.addColumn('ColourNorm', np.ones_like(mapped['t'],'float'))
+                for species in tspecies['timeslots']:
+                    mapped.addColumn('p_%s' % species,
+                             (mapped['t'] >= tspecies['timeslots'][species][0])*
+                             (mapped['t'] < tspecies['timeslots'][species][1]))
+            
+        return mapped
+    
 import wx
 def populate_fresults(fitMod,inp,bgzero=True):
     r = np.zeros(inp['x'].size, fitMod.fresultdtype)
