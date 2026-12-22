@@ -256,9 +256,9 @@ def plot_tsf(ts, start_time=None, time_format=DEFAULT_TIME_FORMAT, color_scheme=
         def fmt(x, _pos):
             return (t0 + timedelta(seconds=x)).strftime(time_format)
 
-        sec = ax.secondary_xaxis(-0.30, functions=(lambda x: x, lambda x: x))
+        sec = ax.secondary_xaxis(-0.40, functions=(lambda x: x, lambda x: x))
         sec.xaxis.set_major_formatter(FuncFormatter(fmt))
-        sec.set_xlabel('absolute time')
+        sec.set_xlabel('time of day')
         plt.setp(sec.get_xticklabels(), rotation=30, ha='right')
 
     ax.set_title('Timed Species timing protocol')

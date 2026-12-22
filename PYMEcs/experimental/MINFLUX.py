@@ -880,7 +880,15 @@ class MINFLUXanalyser():
         if not mod._timed_species_hash:
             warn('pipeline recipe has TimedSpeciesFromFile module but no valid timed species hash, either no JSO file selected or error reading it')
             return
-        plot_tsf(mod._timed_species_hash,color_scheme='tab10')
+        from datetime import datetime
+        startacq = self.visFr.pipeline.mdh.get('MINFLUX.AcquisitionDate')
+        time_format = '%d.%m. %H:%M'
+        if startacq is None:
+            start_time=None
+        else:
+            start_time=datetime.fromisoformat(startacq).strftime(time_format)
+        plot_tsf(mod._timed_species_hash,color_scheme='tab10',
+                 start_time=start_time,time_format=time_format)
                 
     def OnCometDriftCorrection(self,event):
         from PYMEcs.recipes.localisations import DriftCorrComet
