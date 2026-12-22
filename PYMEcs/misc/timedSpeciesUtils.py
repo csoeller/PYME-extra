@@ -1,6 +1,7 @@
 """Conformity check for TSF (timeslot format) dictionaries, e.g. loaded via json.loads().
    Code written with assistance of Claude AI 21/12/2026
 """
+from PYMEcs.pyme_warnings import warn
 
 import math
 import re
@@ -28,14 +29,14 @@ def _is_number(x):
             and math.isfinite(x))
 
 # specs for this functions are as follows:
-# - it checks a hash (possaibly read in from a JSON string/file that checksfor conformity
+# - it checks a hash (possibly read in from a JSON string/file) for conformity
 # - the hash is the first argument to the function
 # - check that the 'format' key is present and evaluates to 'TSF'
 # - check that the 'version' key is present and <= an optional version argument to the function which defaults to '1.0'
-# - check that the 'timeslot' key is present and its value is a possibly empty hash
+# - check that the 'timeslots' key is present and its value is a possibly empty hash
 # - the hash should contain key-value pairs with the key consisting of only letters and digist and starting with a letter
 # - the values should be 2-value arrays representing floating point intervals
-# - all interavls should be in the positive floating point range including 0
+# - all intervals should be in the positive floating point range including 0
 # - all intervals should be specified so that the first number is strictly lower than the second
 # - the intervals should be non overlapping
 # - up to 10 key-value pairs are allowed
@@ -157,3 +158,126 @@ if __name__ == '__main__':
     print("version 1.1 allowed with max_version='1.1':",
           check_tsf(variant(version='v1.1'), max_version='1.1'))
     raise SystemExit(0 if ok else 1)
+
+#############################################################################
+# Visualisation of TSF (timeslot format) dictionaries that passed check_tsf()
+#############################################################################
+
+from datetime import datetime, timedelta
+
+import matplotlib
+import matplotlib.pyplot as plt
+from matplotlib.colors import Colormap, ListedColormap
+from matplotlib.ticker import FuncFormatter
+
+DEFAULT_TIME_FORMAT = '%Y-%m-%d %H:%M:%S'
+MONOCHROME = 'tab:blue'
+_QUALITATIVE_MAX_COLORS = 20   # ListedColormaps up to this size (tab10, Set2, ...) are cycled
+
+
+def _slot_colors(keys_in_time_order, color_scheme):
+    """Map each slot key to a colour. Slots are coloured in order of their start time."""
+    if color_scheme is None:
+        return {k: MONOCHROME for k in keys_in_time_order}
+
+    if isinstance(color_scheme, Colormap):
+        cmap = color_scheme
+    else:
+        try:
+            cmap = matplotlib.colormaps[color_scheme]
+        except KeyError:
+            raise ValueError(
+                f"unknown color_scheme {color_scheme!r}; use None or a matplotlib "
+                f"colormap name such as 'tab10', 'Set2', 'viridis', 'plasma', 'coolwarm'"
+            ) from None
+
+    n = len(keys_in_time_order)
+    if isinstance(cmap, ListedColormap) and cmap.N <= _QUALITATIVE_MAX_COLORS:
+        # qualitative palette: distinct colours, cycled if there are more slots than colours
+        return {k: cmap(i % cmap.N) for i, k in enumerate(keys_in_time_order)}
+    # continuous palette: sample evenly across the colormap, left to right in time
+    return {k: cmap(0.5 if n == 1 else i / (n - 1)) for i, k in enumerate(keys_in_time_order)}
+
+
+def plot_tsf(ts, start_time=None, time_format=DEFAULT_TIME_FORMAT, color_scheme=None, font_size=None):
+    """
+    Plot the timeslots of a TSF dict as horizontal bars and return the matplotlib Figure.
+
+    ts           -- TSF dict that has already been validated with check_tsf()
+                    (interval values are in milliseconds)
+    start_time   -- optional absolute time at which relative time 0 occurs, either a
+                    datetime or a string in `time_format`. If given, a second x-axis
+                    showing absolute time is drawn below the seconds axis.
+    time_format  -- strftime/strptime format for start_time and the absolute-time axis
+                    (default '%Y-%m-%d %H:%M:%S')
+    color_scheme -- None (default): all bars in one colour. Otherwise the name of a
+                    matplotlib colormap (or a Colormap object). Qualitative maps
+                    ('tab10', 'Set2', 'Dark2', 'Paired', ...) give each slot a distinct
+                    colour in start-time order, cycling if there are more slots than
+                    colours; continuous maps ('viridis', 'plasma', 'coolwarm', ...) are
+                    sampled evenly from the first to the last slot in time.
+    """
+    slots = ts['timeslots']
+    colors = _slot_colors(sorted(slots, key=lambda k: slots[k][0]), color_scheme)
+
+    # --- resolve the start time (before creating any figure, so errors leak nothing)
+    t0 = None
+    if start_time is not None:
+        if isinstance(start_time, str):
+            t0 = datetime.strptime(start_time, time_format)
+        elif isinstance(start_time, datetime):
+            t0 = start_time
+        else:
+            raise TypeError("start_time must be None, a str or a datetime")
+
+    fig, ax = plt.subplots(figsize=(10, 3.2 if t0 is None else 4.2))
+
+    bar_height = 0.4
+    for key, (lo_ms, hi_ms) in slots.items():
+        lo, hi = lo_ms / 1000.0, hi_ms / 1000.0
+        ax.barh(0, hi - lo, left=lo, height=bar_height,
+                color=colors[key], edgecolor='black', align='center')
+        ax.text((lo + hi) / 2, bar_height / 2 + 0.03, key,
+                ha='center', va='bottom', fontsize=font_size)
+
+    # --- x axis: seconds, 0 .. maximal interval time
+    x_max = max((hi for _, hi in slots.values()), default=0) / 1000.0
+    ax.set_xlim(0, x_max if x_max > 0 else 1.0)
+    ax.set_xlabel('time [s]')
+
+    # --- y axis: single level, no ticks; headroom for the labels
+    ax.set_ylim(-0.5, 0.8)
+    ax.set_yticks([])
+    for side in ('left', 'right', 'top'):
+        ax.spines[side].set_visible(False)
+
+    # --- optional second x axis in absolute time, placed below the seconds axis
+    if t0 is not None:
+        def fmt(x, _pos):
+            return (t0 + timedelta(seconds=x)).strftime(time_format)
+
+        sec = ax.secondary_xaxis(-0.30, functions=(lambda x: x, lambda x: x))
+        sec.xaxis.set_major_formatter(FuncFormatter(fmt))
+        sec.set_xlabel('absolute time')
+        plt.setp(sec.get_xticklabels(), rotation=30, ha='right')
+
+    ax.set_title('Timed Species timing protocol')
+    fig.tight_layout()
+    return fig
+
+# find a TimedSpeciesFromFile module from the pipeline recipe
+def findtsff(pipeline,warnings=True):
+    from PYMEcs.recipes.localisations import TimedSpeciesFromFile
+    tsff = None
+    # search/check for instance
+    for mod in pipeline.recipe.modules:
+        if isinstance(mod,TimedSpeciesFromFile):
+            tsff = mod
+            break
+    if tsff is None:
+        if warnings:
+            warn("we rely on the TimedSpeciesFromFile module being present.\n\n" +
+                 "Can't find such a module, please add the TimedSpeciesFromFile module to your recipe.\n\nAborting...")
+        return None
+    else:
+        return tsff

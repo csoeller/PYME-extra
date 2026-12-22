@@ -1110,6 +1110,7 @@ class TimedSpeciesFromFile(ModuleBase):
     inputName = Input('filtered')
     outputName = Output('timedSpecies')
     timedSpeciesSettings = FileOrURI('',filter=['Json (*.json)|*.json'])
+    _timed_species_hash = Dict() # we save the timed species hash to be able to read it from the module
     
     def run(self, inputName):
         mapped = tabular.MappingFilter(inputName)
@@ -1119,21 +1120,24 @@ class TimedSpeciesFromFile(ModuleBase):
         if self.timedSpeciesSettings != '':
             s = unifiedIO.read(self.timedSpeciesSettings)
             tspecies = json.loads(s)
-            ok, msg = check_tsf(tspecies,return_msg=True)
+            ok, msg = check_tsf(tspecies,return_msg=True) # check tspecies hash for proper format
             if not ok:
-                warn('TimedSpeciesFromFile - timedspecies json check failed, error is: "%s"' % msg)
+                warn('TimedSpeciesFromFile - timed species json check failed, error is: "%s"' % msg)
                 # error during read, just return the mapped input without changes
+                self._timed_species_hash = {}
                 return mapped
-            
+
+            self._timed_species_hash = tspecies
             if tspecies['timeslots']:
                 mapped.addColumn('ColourNorm', np.ones_like(mapped['t'],'float'))
                 for species in tspecies['timeslots']:
                     mapped.addColumn('p_%s' % species,
                              (mapped['t'] >= tspecies['timeslots'][species][0])*
                              (mapped['t'] < tspecies['timeslots'][species][1]))
-            
+        else:
+            self._timed_species_hash = {}
         return mapped
-    
+
 import wx
 def populate_fresults(fitMod,inp,bgzero=True):
     r = np.zeros(inp['x'].size, fitMod.fresultdtype)

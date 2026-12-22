@@ -850,7 +850,8 @@ class MINFLUXanalyser():
         visFr.AddMenuItem('MINFLUX>Tracking', "Calculate consensus time step (using tid for traces)", self.OnCalcDtConsensus)
         visFr.AddMenuItem('MINFLUX>Tracking', "Tracks MSD overview", self.OnTrackMSDOverview)
         
-        visFr.AddMenuItem('MINFLUX>Colour', "Plot colour stats", self.OnPlotColourStats)
+        visFr.AddMenuItem('MINFLUX>Multichannel', "Plot colour stats", self.OnPlotColourStats)
+        visFr.AddMenuItem('MINFLUX>Multichannel', "Plot timed species protocol", self.OnPlotTimedSpecies)
 
         if has_comet:
             visFr.AddMenuItem('MINFLUX>Corrections', "Comet drift correction", self.OnCometDriftCorrection)
@@ -870,6 +871,17 @@ class MINFLUXanalyser():
                 ID = visFr.AddMenuItem('MINFLUX>Recipes', r, self.OnLoadCustom).GetId()
                 self.minfluxRIDs[ID] = minfluxRecipes[r]
 
+
+    def OnPlotTimedSpecies(self,event):
+        from PYMEcs.misc.timedSpeciesUtils import findtsff, plot_tsf
+        mod = findtsff(self.visFr.pipeline, warnings=True)
+        if mod is None:
+            retun
+        if not mod._timed_species_hash:
+            warn('pipeline recipe has TimedSpeciesFromFile module but no valid timed species hash, either no JSO file selected or error reading it')
+            return
+        plot_tsf(mod._timed_species_hash,color_scheme='tab10')
+                
     def OnCometDriftCorrection(self,event):
         from PYMEcs.recipes.localisations import DriftCorrComet
 
