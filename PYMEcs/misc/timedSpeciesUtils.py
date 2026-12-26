@@ -265,6 +265,17 @@ def plot_tsf(ts, start_time=None, time_format=DEFAULT_TIME_FORMAT, color_scheme=
     fig.tight_layout()
     return fig
 
+def tsf_slot_triples(ts):
+    """
+    Return the timeslots of a TSF dict as a list of [name, first, last] triples,
+    ordered by interval position (lowest first). Values are in ms, as in the input.
+
+    ts must already have passed check_tsf(); the intervals are then non-overlapping,
+    so ordering by start time also orders by end time.
+    """
+    return [[key, lo, hi]
+            for key, (lo, hi) in sorted(ts['timeslots'].items(), key=lambda kv: kv[1][0])]
+
 # find a TimedSpeciesFromFile module from the pipeline recipe
 def findtsff(pipeline,warnings=True):
     from PYMEcs.recipes.localisations import TimedSpeciesFromFile

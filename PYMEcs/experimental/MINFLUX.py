@@ -876,7 +876,7 @@ class MINFLUXanalyser():
         from PYMEcs.misc.timedSpeciesUtils import findtsff, plot_tsf
         mod = findtsff(self.visFr.pipeline, warnings=True)
         if mod is None:
-            retun
+            return
         if not mod._timed_species_hash:
             warn('pipeline recipe has TimedSpeciesFromFile module but no valid timed species hash, either no JSO file selected or error reading it')
             return
@@ -2108,13 +2108,29 @@ class MINFLUXanalyser():
         pipeline.selectDataSource(self.analysisSettings.defaultDatasourceForAnalysis)
         if not 'efo' in pipeline.keys():
             Error(self.visFr,'no property called "efo", likely no MINFLUX data or wrong datasource (CHECK) - aborting')
+            pipeline.selectDataSource(curds)
             return
+        
         plt.figure()
         h = plt.hist(1e-3*pipeline['efo'],bins='auto',range=(0,200))
         dskey = pipeline.selectedDataSourceKey
         ts = pipeline.mdh.get('MINFLUX.TimeStamp','UNKNOWN') # grep the timestamp from the datasource we analyzed
         plt.xlabel('efo (photon rate in kHz)')
         plt.title('EFO stats for series %s, from DS "%s"' % (ts,dskey))
+
+        from PYMEcs.misc.timedSpeciesUtils import findtsff, tsf_slot_triples
+        mod = findtsff(pipeline, warnings=False)
+        MINPOINTS = 100
+        if mod is not None and mod._timed_species_hash:
+            plt.figure()
+            for entry in tsf_slot_triples(mod._timed_species_hash):
+                tgood = (pipeline['t'] >= entry[1])*(pipeline['t'] < entry[2])
+                if tgood.sum() >= MINPOINTS:
+                    h = plt.hist(1e-3*pipeline['efo'][tgood],bins='auto',range=(0,200),
+                                 label=entry[0],density=True,histtype='step')
+            plt.legend()
+            plt.xlabel('efo (photon rate in kHz)')
+            plt.title('EFO stats by label for series %s, from DS "%s"' % (ts,dskey))
 
         pipeline.selectDataSource(curds)
 
